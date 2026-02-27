@@ -1,0 +1,6 @@
+# Keep this repository focused on the web app only.
+# Everything outside app/ stays local and is excluded from Git.
+/*
+!.gitignore
+!/app/
+!/app/**

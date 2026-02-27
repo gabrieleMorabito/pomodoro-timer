@@ -1,0 +1,13 @@
+# Temporal Horizon
+
+Temporal Horizon is a free web pomodoro timer (tomato timer) with task priorities and session stats export.
+
+Creator: Gabriele Morabito (Funkylized)
+GitHub: https://github.com/gabrieleMorabito
+LinkedIn: https://www.linkedin.com/in/gabriele-morabito-093407220
+
+Public URLS:
+- /
+
+Private or restricted URLS:
+- /stats

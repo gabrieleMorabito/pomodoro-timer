@@ -1,0 +1,211 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isOwner(userId) {
+      return request.auth != null && request.auth.uid == userId;
+    }
+
+    function isValidWindowTime(value) {
+      return value is string
+        && value.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+    }
+
+    function hasValidDailyWindow(data) {
+      return (!('dailyWindowStart' in data)
+          || data.dailyWindowStart == null
+          || isValidWindowTime(data.dailyWindowStart))
+        && (!('dailyWindowEnd' in data)
+          || data.dailyWindowEnd == null
+          || isValidWindowTime(data.dailyWindowEnd))
+        && (((!('dailyWindowStart' in data) || data.dailyWindowStart == null)
+            && (!('dailyWindowEnd' in data) || data.dailyWindowEnd == null))
+          || (data.dailyWindowStart is string
+            && data.dailyWindowEnd is string
+            && data.dailyWindowStart < data.dailyWindowEnd));
+    }
+
+    function isValidTask(data) {
+      return data.keys().hasOnly([
+          'title',
+          'createdAt',
+          'updatedAt',
+          'archivedAt',
+          'estimatePomos',
+          'remainingPomos',
+          'priority',
+          'notes',
+          'category',
+          'categorySource',
+          'dailyWindowStart',
+          'dailyWindowEnd'
+        ])
+        && data.title is string
+        && data.title.size() > 0
+        && data.title.size() <= 200
+        && data.createdAt is int
+        && data.updatedAt is int
+        && (data.archivedAt == null || data.archivedAt is int)
+        && data.estimatePomos is int
+        && data.estimatePomos >= 1
+        && data.estimatePomos <= 10
+        && (!('remainingPomos' in data)
+          || (data.remainingPomos is int
+            && data.remainingPomos >= 0
+            && data.remainingPomos <= data.estimatePomos))
+        && (!('priority' in data)
+          || data.priority in ['low', 'medium', 'high'])
+        && (!('notes' in data)
+          || (data.notes is string
+            && data.notes.size() <= 500))
+        && (!('category' in data)
+          || data.category in ['reply', 'call', 'meeting', 'deep_work', 'admin', 'errands', 'other'])
+        && (!('categorySource' in data)
+          || data.categorySource in ['auto', 'manual'])
+        && hasValidDailyWindow(data);
+    }
+
+    // Compatibility validator for legacy task documents.
+    // It validates only changed fields during updates and keeps ownership strict.
+    function isValidTaskUpdateCompat(next, prev) {
+      let changed = next.diff(prev).affectedKeys();
+      let estimate = ('estimatePomos' in next && next.estimatePomos is int) ? next.estimatePomos : null;
+      let remaining = ('remainingPomos' in next && next.remainingPomos is int) ? next.remainingPomos : null;
+
+      return changed.hasOnly([
+          'title',
+          'estimatePomos',
+          'remainingPomos',
+          'priority',
+          'archivedAt',
+          'updatedAt',
+          'notes',
+          'category',
+          'categorySource',
+          'dailyWindowStart',
+          'dailyWindowEnd'
+        ])
+        && (!changed.hasAny(['title'])
+          || (next.title is string
+            && next.title.size() > 0
+            && next.title.size() <= 200))
+        && (!changed.hasAny(['estimatePomos'])
+          || (next.estimatePomos is int
+            && next.estimatePomos >= 1
+            && next.estimatePomos <= 10))
+        && (!changed.hasAny(['remainingPomos'])
+          || (next.remainingPomos is int && next.remainingPomos >= 0))
+        && (!changed.hasAny(['priority'])
+          || next.priority in ['low', 'medium', 'high'])
+        && (!changed.hasAny(['notes'])
+          || (next.notes is string
+            && next.notes.size() <= 500))
+        && (!changed.hasAny(['category'])
+          || next.category in ['reply', 'call', 'meeting', 'deep_work', 'admin', 'errands', 'other'])
+        && (!changed.hasAny(['categorySource'])
+          || next.categorySource in ['auto', 'manual'])
+        && (!changed.hasAny(['dailyWindowStart', 'dailyWindowEnd'])
+          || hasValidDailyWindow(next))
+        && (!changed.hasAny(['archivedAt'])
+          || (next.archivedAt == null || next.archivedAt is int))
+        && (!changed.hasAny(['updatedAt']) || next.updatedAt is int)
+        && (estimate == null || remaining == null || remaining <= estimate);
+    }
+
+    function isValidTimerSettings(settings) {
+      return settings is map
+        && settings.keys().hasOnly(['focusMinutes', 'breakMinutes', 'longBreakMinutes', 'longBreakEvery', 'soundEnabled'])
+        && settings.focusMinutes is int
+        && settings.focusMinutes >= 1
+        && settings.focusMinutes <= 240
+        && settings.breakMinutes is int
+        && settings.breakMinutes >= 1
+        && settings.breakMinutes <= 240
+        && settings.longBreakMinutes is int
+        && settings.longBreakMinutes >= 1
+        && settings.longBreakMinutes <= 240
+        && settings.longBreakEvery is int
+        && settings.longBreakEvery >= 2
+        && settings.longBreakEvery <= 20
+        && settings.soundEnabled is bool;
+    }
+
+    function isValidTimerState(data) {
+      return data.keys().hasOnly(['status', 'mode', 'cycle', 'endAt', 'remainingMs', 'startedAt', 'activeTaskId', 'settings', 'updatedAt'])
+        && data.status in ['idle', 'running', 'paused']
+        && data.mode in ['focus', 'break', 'long_break']
+        && data.cycle is int
+        && data.cycle >= 1
+        && isValidTimerSettings(data.settings)
+        && data.cycle <= data.settings.longBreakEvery
+        && (data.endAt == null || data.endAt is int)
+        && (data.remainingMs == null || (data.remainingMs is int && data.remainingMs >= 0))
+        && (data.startedAt == null || data.startedAt is int)
+        && (data.activeTaskId == null || data.activeTaskId is string)
+        && data.updatedAt is int
+        && (data.status == 'running' ? (data.endAt is int && data.startedAt is int) : true)
+        && (data.status == 'paused' ? (data.endAt == null && data.startedAt is int && data.remainingMs is int) : true)
+        && (data.status == 'idle' ? (data.endAt == null && data.startedAt == null) : true);
+    }
+
+    function isValidSession(data) {
+      return data.keys().hasOnly(['mode', 'startedAt', 'endedAt', 'durationMs', 'taskId', 'cycle', 'skipped', 'createdAt'])
+        && data.mode in ['focus', 'break', 'long_break']
+        && (data.startedAt == null || data.startedAt is int)
+        && data.endedAt is int
+        && data.durationMs is int
+        && data.durationMs >= 0
+        && (data.taskId == null || data.taskId is string)
+        && data.cycle is int
+        && data.cycle >= 1
+        && data.skipped is bool
+        && data.createdAt is int;
+    }
+
+    function isValidWeeklyPreference(data) {
+      return data.keys().hasOnly(['weeklyTarget', 'updatedAt'])
+        && data.weeklyTarget is int
+        && data.weeklyTarget >= 1
+        && data.weeklyTarget <= 200
+        && data.updatedAt is int;
+    }
+
+    match /users/{userId} {
+      // User profile document (not used by the app today, but reserved).
+      allow read, write: if isOwner(userId);
+
+      match /tasks/{taskId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidTask(request.resource.data);
+        allow update: if isOwner(userId)
+          && isValidTaskUpdateCompat(request.resource.data, resource.data);
+        allow delete: if isOwner(userId);
+      }
+
+      match /timerState/{docId} {
+        allow read: if isOwner(userId) && docId == 'current';
+        allow create, update: if isOwner(userId) && docId == 'current' && isValidTimerState(request.resource.data);
+        allow delete: if false;
+      }
+
+      match /preferences/{docId} {
+        allow read: if isOwner(userId) && docId == 'weekly';
+        allow create, update: if isOwner(userId)
+          && docId == 'weekly'
+          && isValidWeeklyPreference(request.resource.data);
+        allow delete: if false;
+      }
+
+      match /sessions/{sessionId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidSession(request.resource.data);
+        allow update: if false;
+        allow delete: if isOwner(userId);
+      }
+
+      // Default deny for any other subcollections/documents under the user tree.
+      match /{document=**} {
+        allow read, write: if false;
+      }
+    }
+  }
+}

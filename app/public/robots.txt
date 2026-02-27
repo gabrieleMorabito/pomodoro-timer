@@ -1,0 +1,22 @@
+# Temporal Horizon crawl policy
+# Public landing/login page is indexable; personal dashboards are not.
+
+User-agent: GPTBot
+Allow: /
+Disallow: /stats
+
+User-agent: OAI-SearchBot
+Allow: /
+Disallow: /stats
+
+User-agent: ChatGPT-User
+Allow: /
+Disallow: /stats
+
+User-agent: *
+Allow: /
+Disallow: /stats
+Disallow: /__/auth/
+Disallow: /__/firebase/
+
+Sitemap: https://pomodoro.funkylized.com/sitemap.xml

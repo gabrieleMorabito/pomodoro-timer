@@ -1,0 +1,47 @@
+{
+  "name": "orizzonte-temporale",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "typecheck": "tsc -b --pretty false",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:rules": "vitest run tests/firestore.rules.test.ts",
+    "emulators:rules": "firebase emulators:exec --only firestore \"npm run test:rules\"",
+    "quality": "npm run lint && npm run typecheck && npm run build",
+    "preview": "vite preview",
+    "video:studio": "remotion studio src/remotion/index.ts --public-dir src/remotion/public",
+    "video:render": "remotion render src/remotion/index.ts TemporalHorizonPromoSquare renders/temporal-horizon-promo-square.mp4 --public-dir src/remotion/public --codec=h264 --crf=18"
+  },
+  "dependencies": {
+    "@remotion/transitions": "^4.0.425",
+    "firebase": "^12.7.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "remotion": "^4.0.425",
+    "zod": "^3.22.3",
+    "zustand": "^5.0.9"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.1",
+    "@firebase/rules-unit-testing": "^5.0.0",
+    "@remotion/cli": "^4.0.425",
+    "@types/node": "^24.10.1",
+    "@types/react": "^19.2.5",
+    "@types/react-dom": "^19.2.3",
+    "@vitejs/plugin-react": "^5.1.1",
+    "eslint": "^9.39.1",
+    "eslint-plugin-react-hooks": "^7.0.1",
+    "eslint-plugin-react-refresh": "^0.4.24",
+    "firebase-tools": "^15.6.0",
+    "globals": "^16.5.0",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.46.4",
+    "vite": "^7.2.4",
+    "vitest": "^4.0.18"
+  }
+}
